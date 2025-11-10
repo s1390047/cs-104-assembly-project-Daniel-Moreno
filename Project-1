@@ -1,0 +1,64 @@
+// Monmouth University CS-104 project 1: type command in assembly (macOS)
+
+.text				// Please keep this
+.p2align 2			// Please keep this
+.globl	_main			// Please keep this
+_main:				// Start of main function
+	
+// Check argument count
+mov x9, x0 // x0 = argc
+cmp x9, #2
+bne error // must have exactly 2 arguments
+
+// Load filename pointer from argv[1]
+ldr x0, [x1, #8] // filename -> x0
+
+// Open file: open(filename, O_RDONLY, 0)
+mov x1, #0 // O_RDONLY
+mov x2, #0 // mode = 0
+mov x16, #0x2000005 // macOS syscall number for open()
+svc #0 // perform syscall
+
+// Save file descriptor
+mov x20, x0
+cmp x0, #0
+blt error // if fd < 0 -> error
+
+// Allocate buffer (16 bytes)
+sub sp, sp, #16
+
+loop:
+// read(fd, sp, 1)
+mov x0, x20 // fd
+mov x1, sp // buffer pointer
+mov x2, #1 // bytes to read
+mov x16, #0x2000003 // macOS syscall: read
+svc #0
+
+cmp x0, #0
+beq done // EOF reached
+blt error // error if negative
+
+// write(1, sp, 1)
+mov x0, #1 // stdout
+mov x1, sp // buffer pointer
+mov x2, #1
+mov x16, #0x2000004 // macOS syscall: write
+svc #0
+
+cmp x0, #1
+bne error // error if not exactly 1 byte written
+
+b loop
+
+error:
+// exit(1)
+mov x0, #1
+mov x16, #0x2000001 // macOS syscall: exit
+svc #0
+
+done:
+// exit(0)
+mov x0, #0
+mov x16, #0x2000001 // macOS syscall: exit
+svc #0
